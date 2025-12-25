@@ -3,6 +3,9 @@
 # https://adventofcode.com/2025/day/10
 
 import sys
+# to use an integer programming solver
+import numpy as np
+from scipy.optimize import linprog
 
 # format: "[.##.] (3) (1,3) (2) (2,3) (0,2) (0,1) {3,5,4,7}"
 
@@ -23,30 +26,22 @@ for i in range(len(joltages)):
     joltage = tuple(joltages[i])
     buttons = buttons_for_joltage[i]
 
-    cache = {}
-    curr = [(0, tuple([0] * len(joltage)))]
-    while len(curr) > 0:
-        next = []
-        for (number_of_presses, state) in curr:
-            if state in cache and cache[state] <= number_of_presses:
-                continue
+    # https://docs.scipy.org/doc/scipy/tutorial/optimize.html#tutorial-optimize-milp
+    c = np.array([1] * len(buttons))
 
-            cache[state] = number_of_presses
-            if state == joltage:
-                print(f"For '{joltage}': {number_of_presses}")
-                presses += number_of_presses
-                next = []
-                break
+    A_eq = np.array([[ 1 if i in button else 0 for button in buttons] for i in range(len(joltage))])
+    b_eq = np.array(joltage)
+    # not sure what else to fill it with
+    A_ub = A_eq
+    b_ub = b_eq
 
-            for button in buttons:
-                new_state = list(state)
-                for b in button:
-                    new_state[b] += 1
+    bounds = [(0, None)] * len(buttons)
+    # NOTE: only supported with scipy >= 1.9
+    integrality = [1] * len(buttons)
+    result = linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=bounds, integrality=integrality)
 
-                if all([new_state[i] <= joltage[i] for i in range(len(joltage))]):
-                    next.append((number_of_presses + 1, tuple(new_state)))
-
-        print(len(next))
-        curr = next
+    print(result.message)
+    print(int(result.fun))
+    presses += int(result.fun)
 
 print(presses)
